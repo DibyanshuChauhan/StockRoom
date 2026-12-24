@@ -7,6 +7,13 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
   },
-  "engines": { "node": ">=20" },
-  "dependencies": { "dotenv": "^16.4.7", "express": "^4.21.2", "pg": "^8.13.1", "zod": "^3.24.1" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "zod": "^3.24.1"
+  }
 }
