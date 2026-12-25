@@ -1,43 +1,76 @@
 # StockRoom backend
 
-StockRoom is an inventory and order-management REST API backed by PostgreSQL. It manages products, categories, customers, orders, stock, stock-movement history, and paid-sales reports.
+StockRoom is an inventory and order-management REST API. It supports product/category/customer management, transactional order creation and cancellation, stock movement history, and sales reports.
 
-## Stack and prerequisites
+## Technologies and prerequisites
 
-Node.js 20+, PostgreSQL 14+, npm. Runtime: Express, `pg`, dotenv, and Zod; integration tests use Jest and Supertest. There is no ORM, query builder, authentication, frontend, or deployment layer.
+- Node.js 20 or newer and npm
+- PostgreSQL 14 or newer
+- Express, `pg`, dotenv, and Zod
 
-## Setup
+SQL is written manually and parameterized; there is no ORM or query builder. No automated test suite is currently included in this backend package.
+
+## Setup (about 10 minutes)
+
+From this directory (`server`), install dependencies:
 
 ```powershell
-cd server
 npm install
 ```
 
-Set `DATABASE_URL` in `.env` to your development database. Create it in PostgreSQL, then apply schema and movement migration in order:
+Create a local database (using a PostgreSQL role that can create databases):
+
+```powershell
+createdb stockroom
+```
+
+Copy `.env.example` to `.env` and set `DATABASE_URL` to your local PostgreSQL connection string. Keep `.env` local; it is ignored by Git.
+
+Initialize the schema and run migrations in numeric order, then optionally run the additive seed:
 
 ```powershell
 psql -d stockroom -f database/schema/starter.sql
 psql -d stockroom -f database/migrations/001_stock_movements.sql
 psql -d stockroom -f database/migrations/002_order_customer_created_index.sql
+psql -d stockroom -f database/seeds/seed.sql
 ```
 
-The starter script drops and recreates its five initial tables; use it only for a database whose existing data you intend to replace. It seeds example categories, products, customers, orders, and items. The optional `database/seeds/seed.sql` safely adds a small amount of development data.
+The starter schema script drops/recreates its five tables and loads its sample rows. Use it only on a new/disposable database or one whose data you intend to replace. Migration `001` adds `stock_movements`; `002` adds the customer/date order-history index. The seed is optional and adds development category/customer rows without duplicating them.
 
-Start with `npm run dev` or `npm start`; default port is 5000. See [API_DOCUMENTATION.md](./docs/API_DOCUMENTATION.md) for request shapes and [DATABASE_DOCUMENTATION.md](./docs/DATABASE_DOCUMENTATION.md) for schema/business logic.
+Start the API:
 
-## Architecture
+```powershell
+npm run dev
+# or: npm start
+```
 
-Express routes call controllers, validators, and services; SQL is explicit and values are parameterized. `src/db/pool.js` exports the shared pool. Multi-query order creation and cancellation acquire one pool client and use it throughout the transaction. Database files are under `database/`; all 12 query drills are annotated in `database/queries/drills.sql`, and [the ER diagram](./database/diagrams/er-diagram.md) shows all six tables.
+The default port is 5000. `GET /health` checks process availability.
 
-## API overview
+## API
 
-- Products: list/search/filter/sort/page, create, partial update.
-- Categories and customers: read-only lists for order creation.
-- Orders: create, list, inspect, mark paid, or cancel.
-- Reports: paid monthly revenue, top five paid-revenue products, low-stock products.
+All endpoints accept/return JSON. Validation errors are 400, missing records 404, conflicts (including insufficient stock and invalid state transitions) 409, and unexpected failures 500.
 
-## Important business rules
+| Method and path | Behavior |
+| --- | --- |
+| `GET /api/products?search=&categoryId=&sortBy=name&sortOrder=asc&limit=20&offset=0` | Search/filter/sort/page in PostgreSQL; returns `{data,total,limit,offset}`. |
+| `POST /api/products` | Create `{name, categoryId?, price, stock?}`. |
+| `PATCH /api/products/:id` | Partially update product fields. |
+| `GET /api/categories` | List categories. |
+| `GET /api/customers` | List customers. |
+| `POST /api/orders` | Create `{customerId, products:[{productId,quantity}]}`. Client prices are rejected; prices are read from PostgreSQL. |
+| `GET /api/orders` | List orders with SQL-calculated totals. |
+| `GET /api/orders/:id` | Read order details and line-item price snapshots. |
+| `PATCH /api/orders/:id/status` | Mark a pending order `paid` or `cancelled`; cancellation restores stock once. |
+| `GET /api/reports/summary` | Monthly paid revenue, top five products, and low-stock products. |
 
-Order creation ignores client prices, snapshots database product prices, decrements stock only when available, and writes sale movements atomically. Failed orders roll back completely. Cancellation is valid only from pending and restores inventory exactly once. Paid orders cannot be cancelled. Revenue reports include paid orders only.
+See [API_DOCUMENTATION.md](./docs/API_DOCUMENTATION.md) for request/response details.
 
-See [PERFORMANCE.md](./PERFORMANCE.md) for the customer/date composite-index EXPLAIN ANALYZE exercise.
+## Database and transactions
+
+Routes, controllers, validators, services, and database access are separate. `src/db/pool.js` exports the one shared PostgreSQL pool. Order creation and cancellation each acquire one dedicated client and use `BEGIN`/`COMMIT`/`ROLLBACK`, releasing the client in `finally`. Stock decrement is an atomic conditional SQL update; any insufficient-stock failure rolls back all order, item, stock, and movement writes.
+
+`stock_movements` is created by migration `001`, not by `starter.sql`. It records sale, cancellation, and restock deltas, with optional order linkage for order-driven changes.
+
+`order_items.unit_price` stores the price at the time an order is created. Products can be repriced later, but historical order totals and receipts must remain tied to the transaction's original price. This is a deliberate snapshot, not a duplicate current-price field.
+
+See [DATABASE_DOCUMENTATION.md](./docs/DATABASE_DOCUMENTATION.md), [the ER diagram](./database/diagrams/er-diagram.md), and [PERFORMANCE.md](./PERFORMANCE.md).

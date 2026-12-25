@@ -13,5 +13,8 @@ export function errorHandler(error, _req, res, _next) {
   if (status >= 500) console.error(error);
   return res
     .status(status)
-    .json({ error: status >= 500 ? "Internal server error" : error.message });
+    .json({
+      error: status >= 500 ? "Internal server error" : error.message,
+      ...(error.product ? { product: error.product } : {}),
+    });
 }

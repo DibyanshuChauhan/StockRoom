@@ -1,6 +1,29 @@
-# Performance notes
+# Performance exercise: customer order history
 
-Run the exercise against a representative dataset, not only the small starter seed:
+## Generate a representative dataset
+
+The assignment PDF's page 9 dataset-generation SQL was not available as extractable text in this environment. The block below is a clearly labelled substitute for producing a representative local workload; replace it with the PDF's exact block when matching the submission literally.
+
+```sql
+-- REPRESENTATIVE SUBSTITUTE, NOT THE PDF'S ORIGINAL DATASET-GENERATION SQL.
+-- Run only in a disposable database. Create customers through id 100 if needed.
+INSERT INTO customers (name, email, city)
+SELECT 'Performance Customer ' || n,
+       'performance-' || n || '@example.test',
+       'Test City'
+FROM generate_series(4, 100) AS n
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO orders (customer_id, status, created_at)
+SELECT 100,
+       CASE WHEN n % 2 = 0 THEN 'paid' ELSE 'pending' END,
+       NOW() - n * INTERVAL '1 minute'
+FROM generate_series(1, 100000) AS n;
+```
+
+## Before indexing
+
+Run the dataset block once in a disposable database, then run the following query **before** applying migration `002_order_customer_created_index.sql`. Save the output from your own PostgreSQL version and machine in the placeholder below.
 
 ```sql
 EXPLAIN ANALYZE
@@ -11,19 +34,29 @@ ORDER BY created_at DESC
 LIMIT 20;
 ```
 
-Before indexing, PostgreSQL will commonly choose a `Seq Scan on orders` and sort matching rows. On a tiny table this can still be cheaper; always inspect actual rows, buffers, and timings on realistic data.
+**Before-index EXPLAIN ANALYZE output (not captured here):**
 
-```sql
--- Apply database/migrations/002_order_customer_created_index.sql
-
-EXPLAIN ANALYZE
-SELECT id, status, created_at
-FROM orders
-WHERE customer_id = 100
-ORDER BY created_at DESC
-LIMIT 20;
+```text
+[PLACEHOLDER: run the query above before creating the index and paste the actual output here.]
 ```
 
-The composite B-tree can seek to one customer's range and emit newest rows first, potentially avoiding a separate sort and stopping after 20 rows. A `Seq Scan` examines the table; an `Index Scan` walks the index and visits matching heap rows (an index-only scan is possible only when visibility/map conditions allow it). The planner may continue to prefer a sequential scan when the table is small or the predicate returns much of it.
+## Create the composite index and rerun
 
-Indexes consume disk and memory and add write/maintenance work to inserts, updates, and deletes. Add indexes for observed access patterns, not every column. Other indexes in this project support foreign-key joins and stock-movement history.
+```sql
+CREATE INDEX IF NOT EXISTS orders_customer_created_idx
+ON orders (customer_id, created_at DESC);
+```
+
+Run the same `EXPLAIN ANALYZE` query again and paste its actual output below.
+
+**After-index EXPLAIN ANALYZE output (not captured here):**
+
+```text
+[PLACEHOLDER: run the query above after creating the index and paste the actual output here.]
+```
+
+## How to compare the plans
+
+Compare the scan node, any explicit sort node, rows examined, buffers, and actual execution time. The composite B-tree can seek directly to a customer's entries in newest-first order and may avoid sorting, but PostgreSQL can still prefer a sequential scan on a small table or when many rows match. No execution plan or timing is asserted here because a usable database connection was not available for an actual run in this environment.
+
+An index consumes storage and adds work to inserts, updates, and deletes because PostgreSQL must maintain it.
