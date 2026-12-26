@@ -1,12 +1,15 @@
-# StockRoom 15-minute demonstration guide
+# StockRoom demo guide
 
-This runbook follows the implemented local application. Before the presentation, have PostgreSQL running, initialize the normal development database as described in [README.md](./README.md), and start the API and frontend in separate terminals. Do not run the performance seed against the development database.
+A simple 15-minute walkthrough of the current StockRoom application.
 
-To demonstrate the 5,000 generated customers and create your own orders on the regular ports, point local `server/.env` at `PGDATABASE=stockroom_order_demo` with `STOCKROOM_READ_ONLY=false`, then use the regular start commands below. This demo database contains the 5,000 generated customers and only three starter orders. Keep `stockroom_performance` for the separate indexing experiment.
+## Before the demo
 
-## Start commands
+- PostgreSQL is running.
+- The local `server/.env` uses `PGDATABASE=stockroom_order_demo` and `STOCKROOM_READ_ONLY=false`.
+- The demo database contains 5,000 generated customers, six products, and three starter orders. The 200,000-order benchmark data is kept separately in `stockroom_performance`.
+- The API uses port **8000**. The frontend usually uses **5173**.
 
-From the repository root, use two PowerShell terminals:
+Start the API and frontend in two terminals from the repository root:
 
 ```powershell
 Set-Location server
@@ -18,24 +21,24 @@ Set-Location frontend
 npm run dev
 ```
 
-Use the Vite URL printed in terminal 2 (normally `http://localhost:5173`). Confirm the backend responds at `http://localhost:8000/health` with `{"status":"ok"}`. The health route verifies the process, while screen/API operations verify database access.
+Open the Vite URL printed in the frontend terminal, usually `http://localhost:5173`. Check `http://localhost:8000/health`; it should return `{"status":"ok"}`.
 
-## Minute-by-minute run of show
+## 15-minute walkthrough
 
-| Time | Topic and action | Screen/command | Expected observation / talking point |
-| --- | --- | --- | --- |
-| 0–2 min | Introduce the problem and architecture. | Start on Products; point to React UI, Express API, PostgreSQL. | Explain that PostgreSQL owns stock and order truth; the browser sends IDs/quantities, not authoritative prices. Mention this is a local assignment project without auth/deployment. |
-| 2–4 min | Show relational schema and SQL exercises. | In psql, run the query below for product/category join, then name `orders` → `order_items` → `products`. | One category can have multiple products; orders/products are many-to-many through order_items. Historical unit price lives on the order line. |
-| 4–6 min | Demonstrate catalog maintenance. | Products screen: search, choose category, sort, change page if available; edit a product field or add a disposable demonstration product. | Search/filter/sort/page state is in the URL; the API validates and parameterizes filters. Product name is unique; price must be positive and stock cannot be negative. |
-| 6–9 min | Place a multi-product order and inspect inventory effects. | New Order: select customer, add two in-stock products, set quantities, show derived total, place order; then open Orders. | Server reads current price, conditionally decrements stock, inserts order header/lines/sale movements in one transaction, and returns the total. Refresh Products to show updated stock. |
-| 9–11 min | Show payment and cancellation behavior. | In Orders, mark one pending order paid; cancel a different pending order, then open details. | Paid changes status only (no gateway). Cancellation restores its quantities and records positive cancel movements; the order status transition and restoration are atomic. Existing paid/cancelled orders cannot be changed again. |
-| 11–12 min | Present dashboard. | Dashboard screen. | Monthly revenue and top products only include paid orders; low stock is fewer than 10 units. A starter dataset may make these lists small. |
-| 12–14 min | Explain a harder SQL query and index experiment. | Run the monthly running-total query below; summarize measured before/after plan in `server/PERFORMANCE.md`. | `WITH` creates monthly aggregation; `SUM() OVER (ORDER BY month ...)` computes cumulative revenue without collapsing rows. In the dedicated performance DB, actual plan changed from parallel sequential scan plus sort to the composite index scan. |
-| 14–15 min | Explain transactions/concurrency. | Point to conditional update and the order service. | For two units and ten simultaneous attempts, the atomic `stock >= quantity` update lets at most two succeed; the other attempts roll back with 409. One checked-out client is used for the full transaction. |
+| Time | Demonstration | What to explain |
+| --- | --- | --- |
+| 0–2 min | Open Products and introduce the app. | React sends API requests to Express; Express uses PostgreSQL for products, customers, orders, and stock. The app has no authentication or payment gateway. |
+| 2–4 min | Show the schema and run the product/category query below. | A category can have many products. Orders and products are related through `order_items`, which stores the order-time price. |
+| 4–6 min | On Products, search, filter, sort, and edit a product. | Product search/filter/pagination are reflected in the URL. The API validates input; PostgreSQL enforces constraints such as unique product names and nonnegative stock. |
+| 6–9 min | Open New Order. Search for `Customer 5000`, choose the customer, add an in-stock product such as Notebook, and submit. | The customer picker loads 50 results at a time. The backend gets the product price from PostgreSQL and creates the order, order item, stock change, and sale movement in one transaction. |
+| 9–11 min | Open Orders. Mark the new order paid; cancel a pending order if available. | Paid changes the order status. Cancelling a pending order restores its stock and records a cancel movement. Only pending orders can change status. The list displays 50 orders per page. |
+| 11–12 min | Open Dashboard. | Monthly revenue and top products use paid orders. Low stock means fewer than 10 units. |
+| 12–14 min | Run the running-revenue query below. | The CTE groups revenue by month; the windowed `SUM` adds a cumulative total while retaining one row per month. The full index experiment is documented in `server/PERFORMANCE.md` and uses `stockroom_performance`. |
+| 14–15 min | Explain the transaction and stock check below. | The conditional update prevents overselling. All statements in an order transaction use the same checked-out PostgreSQL client, then commit together or roll back together. |
 
-### SQL snippets for the demonstration
+## SQL to show
 
-Product/category relationship (corresponds to Drill 3):
+Product and category names:
 
 ```sql
 SELECT p.id, p.name, c.name AS category
@@ -44,7 +47,7 @@ LEFT JOIN categories c ON c.id = p.category_id
 ORDER BY p.name;
 ```
 
-Monthly paid revenue with a running total (Drill 12):
+Monthly paid revenue and running total:
 
 ```sql
 WITH monthly AS (
@@ -57,15 +60,12 @@ WITH monthly AS (
 )
 SELECT month,
        revenue::numeric(14,2) AS revenue,
-       SUM(revenue) OVER (
-         ORDER BY month
-         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-       )::numeric(14,2) AS running_revenue
+       SUM(revenue) OVER (ORDER BY month)::numeric(14,2) AS running_revenue
 FROM monthly
 ORDER BY month;
 ```
 
-Atomic stock update discussed during the concurrency segment:
+Atomic stock update used during order creation:
 
 ```sql
 UPDATE products
@@ -74,10 +74,10 @@ WHERE id = $2 AND stock >= $1
 RETURNING id, name, price, stock;
 ```
 
-Performance query: use `stockroom_performance` explicitly, not `stockroom`:
+For the indexing exercise, connect explicitly to the benchmark database with `psql -d stockroom_performance`, then run:
 
 ```sql
-EXPLAIN (ANALYZE, BUFFERS)
+EXPLAIN ANALYZE
 SELECT id, status, created_at
 FROM orders
 WHERE customer_id = 100
@@ -85,36 +85,37 @@ ORDER BY created_at DESC
 LIMIT 20;
 ```
 
-## Six viva questions and answers
+Do not run the performance seed against `stockroom` or `stockroom_order_demo`.
 
-### 1. Why does `order_items` store `unit_price` when `products` already has `price`?
+## Six viva questions
 
-`products.price` is the current catalog price and can change. `order_items.unit_price` is the transaction-time snapshot. For example, if a product is ₹850 when an order is placed and later becomes ₹900, the saved order still totals using ₹850 per item. This preserves historical receipts and makes paid revenue stable when catalog prices change.
+### 1. Why does `order_items` store `unit_price`?
 
-### 2. Why must the order workflow use a PostgreSQL transaction and one client?
+It preserves the price at order time. If a product price changes later, old order totals still use the original price.
 
-Creating an order changes several related records: an order header, multiple order lines, stock balances, and stock movement history. A failure after only some writes must not leave a partial order or a stock change without an audit record. `pool.connect()` checks out one client; `BEGIN`, every query in the workflow, and `COMMIT`/`ROLLBACK` all use that client. Separate calls to `pool.query()` can use different connections and therefore do not share a transaction.
+### 2. Why use a transaction to create an order?
 
-### 3. How does the stock update prevent overselling under concurrent requests?
+An order changes several records. A transaction ensures the order, lines, stock updates, and movement records all succeed together or all roll back.
 
-The update subtracts quantity only when the same SQL statement finds `stock >= quantity`. PostgreSQL takes the row lock for the update and rechecks a concurrent updater against the current row version. If two chairs remain and ten requests each need one, at most two updates return a row. A zero-row result is turned into a 409 stock conflict and the surrounding order transaction rolls back. A JavaScript read, later check, and later write would allow multiple requests to act on the same stale stock value.
+### 3. How does the stock update prevent overselling?
 
-### 4. What is the purpose of a composite index, and why is `customer_id` first?
+The database subtracts stock only when enough stock remains. Concurrent requests cannot both successfully subtract more units than are available; an unsuccessful request returns a conflict and rolls back.
 
-The index `orders(customer_id, created_at DESC)` contains two ordered keys. `customer_id` is first because the query applies equality on that field; the second key arranges each customer's matching range newest-first. This can avoid scanning unrelated orders and may avoid a separate sort. The query planner still chooses a plan based on statistics and estimated costs. The actual run documented in `server/PERFORMANCE.md` chose a parallel sequential scan and sort before the index, then an Index Scan without a sort after it.
+### 4. Why use a composite index on `(customer_id, created_at DESC)`?
 
-### 5. Why is a stock movement table useful if `products.stock` already stores a balance?
+It supports filtering order history by customer and reading that customer’s orders newest-first. The planner may still choose another plan based on data and cost estimates.
 
-The product row gives the current balance, while `stock_movements` records why and when a balance changed. Sale movements are negative and linked to the order; cancellation movements are positive and linked to the order; restocks are positive and can be unlinked. This makes order-related inventory changes auditable. The current UI does not implement a restock workflow, and direct product stock edits are not automatically recorded as restock movements.
+### 5. Why keep `stock_movements`?
 
-### 6. What do `EXPLAIN`, `EXPLAIN ANALYZE`, and `ANALYZE` each do?
+`products.stock` stores the current balance. `stock_movements` records why it changed: sale, cancellation, or restock.
 
-`EXPLAIN` returns the planner's estimated operations without running the query. `EXPLAIN ANALYZE` executes the statement and adds actual row counts and timing (plus buffer details when requested). `ANALYZE` samples table data and refreshes statistics used by the planner. `EXPLAIN ANALYZE` has instrumentation overhead, and its timings depend on cache, hardware, data, and load. The documented before/after results are one captured local run, not a universal guarantee.
+### 6. What is the difference between `EXPLAIN` and `EXPLAIN ANALYZE`?
 
-## Demo readiness checklist
+`EXPLAIN` shows the estimated plan. `EXPLAIN ANALYZE` runs the query and reports actual execution details. `ANALYZE` refreshes statistics used by the planner.
 
-- Confirm the API and frontend are running; do not expose the unauthenticated API publicly.
-- Have a customer and at least two products with sufficient stock available.
-- Keep one pending order available for cancellation and another for payment, or create them during the demo.
-- Use the development database for the UI workflow and the isolated performance database only for the plan exercise.
-- Keep [README.md](./README.md), [API documentation](./server/docs/API_DOCUMENTATION.md), [database documentation](./server/docs/DATABASE_DOCUMENTATION.md), and [performance results](./server/PERFORMANCE.md) open for follow-up questions.
+## Useful references
+
+- [README and setup](./README.md)
+- [API documentation](./server/docs/API_DOCUMENTATION.md)
+- [Database documentation](./server/docs/DATABASE_DOCUMENTATION.md)
+- [Performance experiment](./server/PERFORMANCE.md)
