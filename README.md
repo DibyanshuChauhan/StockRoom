@@ -107,8 +107,8 @@ erDiagram
         timestamptz created_at
     }
     ORDER_ITEMS {
-        bigint order_id PK, FK
-        bigint product_id PK, FK
+        bigint order_id PK
+        bigint product_id PK
         integer quantity
         numeric unit_price
     }
@@ -117,12 +117,12 @@ erDiagram
         bigint product_id FK
         integer quantity_change
         text reason
-        bigint order_id FK, nullable
+        bigint order_id FK
         timestamptz created_at
     }
 ```
 
-`order_items` resolves the many-to-many relationship between orders and products. Its `unit_price` is a **snapshot** from order time, so historical totals do not change when a product's current price changes. `stock_movements` is an audit-style history: sales use negative changes, cancellation restorations use positive changes, and restocks may be unlinked to an order. The starter schema creates the first five tables; migration `001_stock_movements.sql` adds movement history.
+`order_items` resolves the many-to-many relationship between orders and products. Its `unit_price` is a **snapshot** from order time, so historical totals do not change when a product's current price changes. `stock_movements` is an audit-style history: sales use negative changes, cancellation restorations use positive changes, and restocks may be unlinked to an order. The `stock_movements.order_id` relationship is optional (the database column is nullable). The starter schema creates the first five tables; migration `001_stock_movements.sql` adds movement history.
 
 ## 🛠️ Technology stack
 
