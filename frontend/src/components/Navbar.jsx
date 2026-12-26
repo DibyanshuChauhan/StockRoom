@@ -7,7 +7,7 @@ const titles = {
   "/dashboard": ["Dashboard", "A quick view of sales and stock"],
 };
 
-export default function Navbar() {
+export default function Navbar({ theme, onToggleTheme }) {
   const location = useLocation();
   const [title, subtitle] = titles[location.pathname] || titles["/products"];
   return (
@@ -16,8 +16,20 @@ export default function Navbar() {
         <div className="topbar-title">{title}</div>
         <div className="topbar-subtitle">{subtitle}</div>
       </div>
-      <div className="user-badge" title="StockRoom user">
-        SR
+      <div className="topbar-actions">
+        <button
+          className="theme-toggle"
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+          title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+        >
+          <span aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>
+          {theme === "light" ? "Dark mode" : "Light mode"}
+        </button>
+        <div className="user-badge" title="StockRoom user">
+          SR
+        </div>
       </div>
     </header>
   );

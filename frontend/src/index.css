@@ -11,6 +11,8 @@
   --muted: #7b8799;
   --line: #e8ecf3;
   --surface: #fff;
+  --page-background: #f5f7fb;
+  --text: #192338;
 }
 
 * {
@@ -21,6 +23,8 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  color: var(--text);
+  background: var(--page-background);
 }
 
 button,
@@ -165,6 +169,31 @@ a {
   margin-top: 3px;
   color: #929cae;
   font-size: 11px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: #59677b;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.theme-toggle:hover {
+  color: var(--blue);
+  border-color: #cbd9f3;
 }
 
 .user-badge {
@@ -963,4 +992,117 @@ td strong {
   .product-form .form-actions {
     grid-column: auto;
   }
+}
+
+/* Dark theme overrides. The sidebar remains intentionally navy in both modes. */
+[data-theme="dark"] {
+  --page-background: #101722;
+  --text: #dce5f2;
+  --line: #293548;
+  --surface: #182231;
+}
+
+[data-theme="dark"] .topbar {
+  background: #182231;
+}
+
+[data-theme="dark"] .topbar-title,
+[data-theme="dark"] .page-heading h1,
+[data-theme="dark"] .panel-heading h2,
+[data-theme="dark"] td strong,
+[data-theme="dark"] .order-total strong,
+[data-theme="dark"] .detail-grid strong,
+[data-theme="dark"] .rank-list strong {
+  color: #e7edf7;
+}
+
+[data-theme="dark"] .topbar-subtitle,
+[data-theme="dark"] .page-heading p:not(.eyebrow),
+[data-theme="dark"] .panel-heading p,
+[data-theme="dark"] .muted,
+[data-theme="dark"] .pagination,
+[data-theme="dark"] .state-card,
+[data-theme="dark"] .empty-state,
+[data-theme="dark"] .field-note,
+[data-theme="dark"] .detail-grid span,
+[data-theme="dark"] .detail-grid small {
+  color: #9aa8bb;
+}
+
+[data-theme="dark"] .theme-toggle,
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] .button-quiet {
+  color: #dce5f2;
+  border-color: #354258;
+  background: #202c3c;
+}
+
+[data-theme="dark"] input::placeholder {
+  color: #7f8da2;
+}
+
+[data-theme="dark"] th {
+  color: #9aa8bb;
+  border-bottom-color: #293548;
+  background: #1d2938;
+}
+
+[data-theme="dark"] td,
+[data-theme="dark"] .pagination,
+[data-theme="dark"] .order-items-table,
+[data-theme="dark"] .rank-list li {
+  border-color: #293548;
+}
+
+[data-theme="dark"] td {
+  color: #c1ccda;
+}
+
+[data-theme="dark"] tbody tr:hover {
+  background: #202c3c;
+}
+
+[data-theme="dark"] .button-secondary {
+  color: #a9c3ff;
+  border-color: #344c7d;
+  background: #1b2b4b;
+}
+
+[data-theme="dark"] .button-danger-quiet {
+  color: #f19ba2;
+  border-color: #653740;
+  background: #2b2027;
+}
+
+[data-theme="dark"] .empty-icon,
+[data-theme="dark"] .rank-number,
+[data-theme="dark"] .metric-icon {
+  background: #243453;
+}
+
+[data-theme="dark"] .rank-name {
+  color: #b9c5d6;
+}
+
+[data-theme="dark"] .alert-error {
+  color: #f19ba2;
+  border-color: #653740;
+  background: #2b2027;
+}
+
+[data-theme="dark"] .alert-success {
+  color: #8ce0b4;
+  border-color: #2e624d;
+  background: #1b3029;
+}
+
+[data-theme="dark"] .alert-warning {
+  color: #e7c27d;
+  border-color: #6b5430;
+  background: #302a1e;
+}
+
+[data-theme="dark"] .modal-backdrop {
+  background: rgba(2, 7, 14, .68);
 }
