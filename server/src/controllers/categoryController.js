@@ -1,5 +1,7 @@
-import { listCategories } from "../services/categoryService.js";
-
+import { pool } from "../db/pool.js";
 export async function getCategories(_req, res) {
-  res.json(await listCategories());
+  const result = await pool.query(
+    "SELECT id, name FROM categories ORDER BY name",
+  );
+  res.json(result.rows);
 }

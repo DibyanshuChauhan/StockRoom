@@ -24,14 +24,14 @@ WHERE
 ORDER BY
     name;
 
--- 3. Every product with its category name (INNER JOIN excludes uncategorized products).
+-- 3. Every product with its category, including uncategorized products.
 SELECT
     p.id,
     p.name,
     c.name AS category
 FROM
     products p
-    INNER JOIN categories c ON c.id = p.category_id
+    LEFT JOIN categories c ON c.id = p.category_id
 ORDER BY
     p.name;
 
@@ -47,7 +47,7 @@ WHERE
 ORDER BY
     c.name;
 
--- COUNT(*) is 1 for Esha with no orders because LEFT JOIN still emits one NULL-extended customer row; COUNT(o.id) counts 0 non-NULL order IDs.
+-- 5. Include zero-order customers. COUNT(o.id), unlike COUNT(*), ignores the NULL-extended row from LEFT JOIN.
 SELECT
     c.id,
     c.name,
@@ -74,7 +74,7 @@ GROUP BY
 ORDER BY
     o.id;
 
--- The 2,000 condition cannot go in WHERE because WHERE filters individual rows before SUM creates customer groups; aggregate filters belong in HAVING.
+-- 7. Customer paid spend above 2,000. Aggregate conditions belong in HAVING, after groups are formed.
 SELECT
     c.id,
     c.name,
@@ -127,7 +127,7 @@ GROUP BY
 ORDER BY
     1;
 
--- 10. Products priced above the average in their category.
+-- 10. Products priced above the average in their category (NULL category is its own group).
 WITH category_averages AS (
     SELECT
         category_id,
@@ -144,7 +144,9 @@ SELECT
     a.average_price
 FROM
     products p
-    JOIN category_averages a ON a.category_id = p.category_id
+    JOIN category_averages a ON a.category_id IS NOT DISTINCT
+FROM
+    p.category_id
 WHERE
     p.price > a.average_price
 ORDER BY

@@ -1,12 +1,8 @@
 import pg from "pg";
-import { databaseUrl } from "../config/database.js";
+import { databaseConfig } from "../config/database.js";
 
 const { Pool } = pg;
-export const pool = new Pool({
-    connectionString: databaseUrl,
-    max: 10,
-    idleTimeoutMillis: 30_000,
-});
+export const pool = new Pool(databaseConfig);
 pool.on("error", (error) =>
-    console.error("Unexpected idle PostgreSQL client error:", error.message),
+  console.error("Unexpected idle PostgreSQL client error:", error.message),
 );

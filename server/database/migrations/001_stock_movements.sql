@@ -1,9 +1,9 @@
 CREATE TABLE IF NOT EXISTS stock_movements (
-  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
   quantity_change INTEGER NOT NULL CHECK (quantity_change <> 0),
   reason TEXT NOT NULL CHECK (reason IN ('sale', 'cancel', 'restock')),
-  order_id INTEGER REFERENCES orders(id) ON DELETE RESTRICT,
+  order_id BIGINT REFERENCES orders(id) ON DELETE RESTRICT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK (
     (

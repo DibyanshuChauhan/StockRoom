@@ -17,17 +17,14 @@ export async function createOrder({ customerId, products }) {
       "INSERT INTO orders (customer_id, status) VALUES ($1, 'pending') RETURNING id, created_at",
       [customerId],
     );
-    const sortedProducts = [...products].sort(
-      (left, right) => left.productId - right.productId,
-    );
-    for (const item of sortedProducts) {
+    for (const item of products) {
       const updated = await client.query(
-        "UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1 RETURNING id, name, price, stock",
+        "UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1 RETURNING id, name, price",
         [item.quantity, item.productId],
       );
       if (!updated.rowCount) {
         const found = await client.query(
-          "SELECT id, name, stock FROM products WHERE id = $1",
+          "SELECT name FROM products WHERE id = $1",
           [item.productId],
         );
         const error = new Error(
@@ -36,11 +33,6 @@ export async function createOrder({ customerId, products }) {
             : `Product ${item.productId} not found`,
         );
         error.status = found.rowCount ? 409 : 404;
-        if (found.rowCount)
-          error.product = {
-            ...found.rows[0],
-            requestedQuantity: item.quantity,
-          };
         throw error;
       }
       const product = updated.rows[0];
