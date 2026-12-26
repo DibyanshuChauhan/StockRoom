@@ -82,9 +82,9 @@ sequenceDiagram
   User->>UI: Select customer, products, and quantities
   UI->>API: POST /api/orders (JSON)
   API->>API: Validate IDs and quantities
-  API->>DB: Begin transaction; check customer and stock
-  API->>DB: Save order and price snapshots; decrement stock
-  API->>DB: Add stock movement records; commit
+  API->>DB: Begin transaction, then check customer and stock
+  API->>DB: Save order and price snapshots, then decrement stock
+  API->>DB: Add stock movement records, then commit
   DB-->>UI: New order ID, status, timestamp, and total
 ```
 
