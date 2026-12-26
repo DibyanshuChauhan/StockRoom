@@ -8,6 +8,12 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./middleware/notFound.js";
 export const app = express();
 app.use(express.json({ limit: "1mb" }));
+if (process.env.STOCKROOM_READ_ONLY === "true") {
+  app.use((req, res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    return res.status(403).json({ error: "Performance database is read-only" });
+  });
+}
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);

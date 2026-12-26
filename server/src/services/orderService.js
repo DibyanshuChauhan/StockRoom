@@ -67,11 +67,28 @@ export async function createOrder({ customerId, products }) {
     client.release();
   }
 }
-export async function listOrders() {
-  const result = await pool.query(
-    `SELECT o.id, c.name AS "customerName", o.status, COALESCE(SUM(oi.quantity * oi.unit_price), 0)::numeric(12,2) AS total, o.created_at AS "createdAt" FROM orders o JOIN customers c ON c.id = o.customer_id LEFT JOIN order_items oi ON oi.order_id = o.id GROUP BY o.id, c.name ORDER BY o.created_at DESC, o.id DESC`,
-  );
-  return result.rows;
+export async function listOrders({ limit, offset }) {
+  const [count, result] = await Promise.all([
+    pool.query("SELECT COUNT(*)::int AS total FROM orders"),
+    pool.query(
+      `WITH page AS (
+        SELECT id, customer_id, status, created_at
+        FROM orders
+        ORDER BY created_at DESC, id DESC
+        LIMIT $1 OFFSET $2
+      )
+      SELECT page.id, c.name AS "customerName", page.status,
+        COALESCE(SUM(oi.quantity * oi.unit_price), 0)::numeric(12,2) AS total,
+        page.created_at AS "createdAt"
+      FROM page
+      JOIN customers c ON c.id = page.customer_id
+      LEFT JOIN order_items oi ON oi.order_id = page.id
+      GROUP BY page.id, page.status, page.created_at, c.name
+      ORDER BY page.created_at DESC, page.id DESC`,
+      [limit, offset],
+    ),
+  ]);
+  return { data: result.rows, total: count.rows[0].total, limit, offset };
 }
 export async function getOrder(id) {
   const result = await pool.query(

@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import EmptyState from "../components/EmptyState.jsx";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import Loading from "../components/Loading.jsx";
+import Pagination from "../components/Pagination.jsx";
 import {
   getOrder,
   getOrders,
   updateOrderStatus,
 } from "../services/orderService.js";
 import formatCurrency from "../utils/formatCurrency.js";
+
+const PAGE_SIZE = 50;
 
 function formatDate(value) {
   return value
@@ -19,10 +22,11 @@ function formatDate(value) {
 }
 
 export default function Orders() {
-  const [orders, setOrders] = useState([]);
+  const [pageData, setPageData] = useState({ data: [], total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -35,8 +39,13 @@ export default function Orders() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    getOrders({ signal: controller.signal })
-      .then(setOrders)
+    setError(null);
+    getOrders({
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+      signal: controller.signal,
+    })
+      .then(setPageData)
       .catch((requestError) => {
         if (requestError.name !== "AbortError") setError(requestError);
       })
@@ -44,7 +53,9 @@ export default function Orders() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [refreshKey, page]);
+
+  const orders = pageData.data;
 
   const openDetails = useCallback((id) => {
     setSelectedId(id);
@@ -167,6 +178,14 @@ export default function Orders() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && !error && pageData.total > PAGE_SIZE && (
+          <Pagination
+            page={page}
+            limit={PAGE_SIZE}
+            total={pageData.total}
+            onPageChange={setPage}
+          />
         )}
       </div>
       {selectedId !== null && (

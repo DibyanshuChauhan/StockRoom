@@ -7,6 +7,8 @@ import { getCustomers } from "../services/customerService.js";
 import { createOrder } from "../services/orderService.js";
 import formatCurrency from "../utils/formatCurrency.js";
 
+const CUSTOMER_PAGE_SIZE = 50;
+
 export default function NewOrder() {
   const {
     data: products,
@@ -15,9 +17,13 @@ export default function NewOrder() {
     reload: reloadProducts,
   } = useProducts({ limit: 100, offset: 0, sortBy: "name", sortOrder: "asc" });
   const [customers, setCustomers] = useState([]);
+  const [customersTotal, setCustomersTotal] = useState(0);
   const [customersLoading, setCustomersLoading] = useState(true);
   const [customersError, setCustomersError] = useState(null);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [customerOffset, setCustomerOffset] = useState(0);
   const [customerId, setCustomerId] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [selectedProductId, setSelectedProductId] = useState("");
   const [items, setItems] = useState([]);
   const [submitError, setSubmitError] = useState(null);
@@ -35,16 +41,32 @@ export default function NewOrder() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getCustomers({ signal: controller.signal })
-      .then(setCustomers)
-      .catch((requestError) => {
-        if (requestError.name !== "AbortError") setCustomersError(requestError);
-      })
-      .finally(() => {
+    const timer = window.setTimeout(async () => {
+      setCustomersLoading(true);
+      setCustomersError(null);
+      try {
+        const result = await getCustomers({
+          search: customerSearch,
+          limit: CUSTOMER_PAGE_SIZE,
+          offset: customerOffset,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setCustomers(result.data);
+          setCustomersTotal(result.total);
+        }
+      } catch (requestError) {
+        if (requestError.name !== "AbortError" && !controller.signal.aborted)
+          setCustomersError(requestError);
+      } finally {
         if (!controller.signal.aborted) setCustomersLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [customerSearch, customerOffset]);
 
   function addItem(event) {
     event.preventDefault();
@@ -99,6 +121,7 @@ export default function NewOrder() {
       });
       setNotice(`Order #${created.id} was created successfully.`);
       setCustomerId("");
+      setSelectedCustomer(null);
       setItems([]);
       reloadProducts();
     } catch (requestError) {
@@ -122,24 +145,49 @@ export default function NewOrder() {
       {productsError && (
         <ErrorMessage error={productsError} onRetry={reloadProducts} />
       )}
-      {productsLoading || customersLoading ? (
-        <Loading label="Loading customers and products…" />
-      ) : customers.length === 0 ? (
-        <EmptyState
-          title="No customers available"
-          message="Create or seed a customer before placing an order."
-        />
+      {productsLoading ? (
+        <Loading label="Loading products…" />
       ) : (
         <form onSubmit={submitOrder}>
           <div className="panel form-panel order-customer-panel">
             <label className="field-wide">
-              Customer
+              Find customer
+              <input
+                type="search"
+                value={customerSearch}
+                placeholder="Search name or email…"
+                onChange={(event) => {
+                  setCustomerSearch(event.target.value);
+                  setCustomerOffset(0);
+                }}
+              />
+            </label>
+            <label className="field-wide">
+              Customer {customersLoading ? "(loading…)" : ""}
               <select
                 required
+                disabled={customersLoading || customers.length === 0}
                 value={customerId}
-                onChange={(event) => setCustomerId(event.target.value)}
+                onChange={(event) => {
+                  const nextId = event.target.value;
+                  setCustomerId(nextId);
+                  setSelectedCustomer(
+                    customers.find(
+                      (customer) => String(customer.id) === nextId,
+                    ) || null,
+                  );
+                }}
               >
                 <option value="">Select a customer</option>
+                {customerId &&
+                  selectedCustomer &&
+                  !customers.some(
+                    (customer) => String(customer.id) === customerId,
+                  ) && (
+                    <option value={customerId}>
+                      {selectedCustomer.name} · {selectedCustomer.email}
+                    </option>
+                  )}
                 {customers.map((customer) => (
                   <option key={customer.id} value={customer.id}>
                     {customer.name} · {customer.email}
@@ -147,6 +195,42 @@ export default function NewOrder() {
                 ))}
               </select>
             </label>
+            <div className="pagination">
+              <span>
+                {customers.length
+                  ? `Showing ${customerOffset + 1}–${Math.min(customerOffset + customers.length, customersTotal)} of ${customersTotal} customers`
+                  : customersLoading
+                    ? "Loading customer matches…"
+                    : `No matching customers (${customersTotal} total)`}
+              </span>
+              <div className="pagination-controls">
+                <button
+                  type="button"
+                  className="button button-quiet button-small"
+                  disabled={customersLoading || customerOffset === 0}
+                  onClick={() =>
+                    setCustomerOffset((offset) =>
+                      Math.max(0, offset - CUSTOMER_PAGE_SIZE),
+                    )
+                  }
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="button button-quiet button-small"
+                  disabled={
+                    customersLoading ||
+                    customerOffset + customers.length >= customersTotal
+                  }
+                  onClick={() =>
+                    setCustomerOffset((offset) => offset + CUSTOMER_PAGE_SIZE)
+                  }
+                >
+                  Next
+                </button>
+              </div>
+            </div>
           </div>
           <div className="panel form-panel">
             <div className="panel-heading">
