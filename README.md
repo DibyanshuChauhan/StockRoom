@@ -189,7 +189,6 @@ StockRoom/
     ├── database/
     │   ├── schema/starter.sql        # Initial schema and demo records
     │   ├── migrations/               # Stock movements and indexes
-    │   ├── seeds/                    # Additional seed data
     │   ├── queries/drills.sql        # Annotated SQL exercises
     │   └── diagrams/                 # ER diagram source
     └── src/
