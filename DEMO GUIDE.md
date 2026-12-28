@@ -85,7 +85,7 @@ ORDER BY created_at DESC
 LIMIT 20;
 ```
 
-Do not run the performance seed against `stockroom` or `stockroom_order_demo`.
+Do not load the performance dataset into `stockroom` or `stockroom_order_demo`.
 
 ## Six viva questions
 

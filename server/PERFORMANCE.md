@@ -24,15 +24,17 @@ psql -h localhost -p 5432 -U postgres -d stockroom_performance -v ON_ERROR_STOP=
 
 ## 4. Large dataset generation
 
-Populate the performance database only:
+Populate the performance database with the benchmark dataset separately. The
+benchmark seed script is not part of the application and is not included in
+this repository.
 
-```powershell
-psql -h localhost -p 5432 -U postgres -d stockroom_performance -v ON_ERROR_STOP=1 -f server/database/seed_performance.sql
-```
+The benchmark dataset consists of 5,000 customers (`Customer 1` … `Customer 5000`, `bulk1@example.com` … `bulk5000@example.com`, all in Pune), each with 40 order positions. That produces 200,000 orders and 400,000 order items. Product IDs 1–6 and their current prices come from the starter data; adjacent product IDs are selected cyclically and are distinct. The sample orders remain pending. This is synthetic query-volume data, not a claim that corresponding inventory was physically sold, so it does not create stock movements or decrement starter stock.
 
-The script adds 5,000 customers (`Customer 1` … `Customer 5000`, `bulk1@example.com` … `bulk5000@example.com`, all in Pune), then crosses each with 40 generated order positions. `generate_series()` produces an integer set without a procedural loop; the `CROSS JOIN` produces one order per customer/position pair: 5,000 × 40 = 200,000 orders. Two order lines are generated for every synthetic order, for 400,000 order_items. Product IDs 1–6 and their current prices come from the starter data; adjacent product IDs are selected cyclically and are distinct. The sample orders remain pending. This is synthetic query-volume data, not a claim that corresponding inventory was physically sold, so it does not create stock movements or decrement starter stock.
-
-The script runs in a transaction and refuses to proceed when bulk customer rows already exist. This prevents a rerun from silently duplicating or deleting data; to repeat the exercise, initialize a fresh performance database using the commands above. It ends by running `ANALYZE` on the relevant tables so the planner has current statistics.
+The benchmark dataset should contain 5,000 bulk customers, 200,000 orders, and
+400,000 order items before running the measurements below. To repeat the
+exercise, initialize a fresh performance database and load that dataset using
+your approved data-generation process. Run `ANALYZE` on the relevant tables so
+the planner has current statistics.
 
 ### Dataset statistics and verification
 

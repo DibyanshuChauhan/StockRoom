@@ -1,5 +1,5 @@
 -- Adds the 5,000 bulk customers to a dedicated StockRoom UI demo database.
--- Unlike seed_performance.sql, this script creates no synthetic orders or
+-- Unlike the separate performance dataset, this script creates no synthetic orders or
 -- order_items, so the user can create orders interactively in the UI.
 -- Run only against stockroom_order_demo after starter.sql and migrations.
 
